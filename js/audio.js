@@ -31,7 +31,10 @@
   /* Sliders are linear but hearing is not, so map them through a square law.
      With a straight mapping, half travel already sounds like most of the way
      up and the bottom half of the slider does almost nothing. */
-  var MUSIC_TRIM = 0.35;        // music is wallpaper; it must sit well back
+  /* The track is already mixed, so it needs far less trimming than the synth
+     it replaced. At the default slider this lands around 0.2 — present, but
+     well under the effects. */
+  var MUSIC_TRIM = 0.85;
   var SFX_TRIM = 0.60;
 
   var MAX_VOICES = 12;          // a hard ceiling no hook can breach
@@ -40,7 +43,7 @@
   var dead = false;             // no AudioContext in this browser — give up quietly
   var injected = null;          // test seam: an OfflineAudioContext to render into
 
-  var master, comp, musicGain, sfxGain, padGain, pianoGain;
+  var master, comp, sfxGain;
 
   var prefs = { music: DEFAULTS.music, sfx: DEFAULTS.sfx };
   var live = 0, played = 0, dropped = 0;
@@ -116,29 +119,18 @@
     comp.attack.value = 0.004;
     comp.release.value = 0.18;
 
-    musicGain = ctx.createGain();
     sfxGain = ctx.createGain();
-    padGain = ctx.createGain();
-    pianoGain = ctx.createGain();
 
     // Safe to set .value directly here: nothing is sounding yet, so there is
     // no sample stream to put a step discontinuity into.
-    musicGain.gain.value = gainFor(prefs.music, MUSIC_TRIM);
     sfxGain.gain.value = gainFor(prefs.sfx, SFX_TRIM);
-    padGain.gain.value = 0;        // faded up by startMusic
-    pianoGain.gain.value = 1;
 
-    padGain.connect(musicGain);
-    pianoGain.connect(musicGain);
-    musicGain.connect(comp);
     sfxGain.connect(comp);
     comp.connect(master);
     master.connect(ctx.destination);
 
-    Audio._nodes = {
-      master: master, comp: comp, musicGain: musicGain,
-      sfxGain: sfxGain, padGain: padGain, pianoGain: pianoGain
-    };
+    // Music is a media element now, so the sfx bus is the only one left.
+    Audio._nodes = { master: master, comp: comp, sfxGain: sfxGain };
   }
 
   function gainFor(v, trim) { return v * v * trim; }
@@ -435,233 +427,86 @@
   };
 
   /* ── Music ──────────────────────────────────────────────────
-     ~50 BPM in F major. A chord lasts two bars; the pad glides between
-     chords rather than retriggering, which is most of why the bed has no
-     audible seam. */
+     A plain <audio> element rather than decodeAudioData: on file:// a
+     browser blocks the fetch() that decoding needs, and the game is meant to
+     open by double-clicking. It is also deliberately NOT routed through
+     createMediaElementSource — on a file:// origin that taints the stream
+     and renders silence, and nothing throws, which is the worst kind of
+     failure. The element's own volume is the control instead. That costs the
+     music the compressor on the sfx bus, and nothing else that matters. */
 
-  var CHORD_SECS = 9.6;
-  var LOOKAHEAD = 0.12;
-  var TICK_MS = 25;
+  var musicEl = null;
+  var fadeTimer = null;
 
-  // Voicings share tones deliberately, so the pad moves by small steps.
-  var CHORDS = {
-    F: [53, 57, 60, 65],
-    Dm7: [50, 57, 60, 65],
-    Bb: [46, 53, 57, 62],
-    C: [48, 55, 60, 64],
-    Am7: [45, 52, 60, 64],
-    Gm7: [43, 53, 58, 62]
-  };
+  function musicVolume() { return gainFor(prefs.music, MUSIC_TRIM); }
 
-  /* The next chord is drawn from this table rather than a fixed loop. Every
-     edge is a consonant move, so no walk it can produce sounds wrong — and
-     you will not hear it repeat in a sitting. */
-  var NEXT = {
-    F: ['Dm7', 'Bb', 'Am7'],
-    Dm7: ['Bb', 'Gm7', 'C'],
-    Bb: ['C', 'F', 'Gm7'],
-    C: ['F', 'Am7', 'Dm7'],
-    Am7: ['Dm7', 'Bb', 'F'],
-    Gm7: ['C', 'F', 'Bb']
-  };
-
-  // F major pentatonic, well above the pad so the melody drifts over the top.
-  // Every one of these is consonant against every chord in the table.
-  var MELODY = [69, 72, 74, 77, 79, 81, 84, 86, 88];
-
-  var pad = null, lfos = null, musicTimer = null;
-  var chordName = 'F', nextChordT = 0, nextNoteT = 0, lastTickT = 0, lastNote = 77;
-  var scheduled = 0;            // events placed, so the resync guard is testable
-
-  function buildPad() {
-    pad = [];
-    var chord = CHORDS[chordName];
-    for (var i = 0; i < 4; i++) {
-      var f = hz(chord[i]);
-      var o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
-      o1.type = o2.type = 'sawtooth';
-      o1.frequency.value = f; o2.frequency.value = f;
-      o1.detune.value = -7; o2.detune.value = 7;   // the beating is the warmth
-
-      var lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.5;
-
-      var g = ctx.createGain();
-      g.gain.value = 0.055;
-
-      o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(padGain);
-      o1.start(); o2.start();
-      pad.push({ o1: o1, o2: o2, lp: lp, g: g });
+  function findMusicEl() {
+    if (musicEl) return musicEl;
+    musicEl = document.getElementById('bgMusic');
+    if (musicEl) {
+      musicEl.loop = true;
+      musicEl.volume = 0;
+      // A missing or unplayable file means no music, never a broken game.
+      musicEl.addEventListener('error', function () { musicEl = null; });
     }
-
-    // Three shared LFOs fanned across the voices, rather than one set each.
-    lfos = [];
-    var breathe = ctx.createOscillator(), bAmt = ctx.createGain();
-    breathe.frequency.value = 0.07; bAmt.gain.value = 0.012;
-    breathe.connect(bAmt);
-
-    var drift = ctx.createOscillator(), dAmt = ctx.createGain();
-    drift.frequency.value = 0.05; dAmt.gain.value = 180;
-    drift.connect(dAmt);
-
-    var chorus = ctx.createOscillator(), cAmt = ctx.createGain();
-    chorus.frequency.value = 4.5; cAmt.gain.value = 1.5;
-    chorus.connect(cAmt);
-
-    pad.forEach(function (v) {
-      bAmt.connect(v.g.gain);
-      dAmt.connect(v.lp.frequency);
-      cAmt.connect(v.o2.detune);
-    });
-    breathe.start(); drift.start(); chorus.start();
-    lfos = [breathe, drift, chorus];
+    return musicEl;
   }
 
-  function scheduleChord(t) {
-    chordName = pick(NEXT[chordName]);
-    var chord = CHORDS[chordName];
-    if (!pad) return;
-    for (var i = 0; i < 4; i++) {
-      // Glide, don't retrigger. One line, and it's the main reason the pad
-      // never sounds like it has a loop point.
-      pad[i].o1.frequency.setTargetAtTime(hz(chord[i]), t, 0.9);
-      pad[i].o2.frequency.setTargetAtTime(hz(chord[i]), t, 0.9);
-    }
-  }
-
-  /** One struck note: triangle body, a sine octave for the strike, and a
-      filter closing over 350ms — the closing filter is what makes it read as
-      a string rather than a beep. */
-  function pianoNote(midi, t, vel) {
-    var f = hz(midi);
-    var a = osc('triangle', f, t);
-    var b = osc('sine', f * 2, t);
-    b.detune.value = 4;
-
-    var lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.Q.value = 0.7;
-    lp.frequency.setValueAtTime(f * 8, t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(f * 2.5, 80), t + 0.35);
-
-    var dur = rand(2.2, 3.5);
-    var g = ctx.createGain(), bg = ctx.createGain();
-    var peak = 0.09 * vel;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(peak * 0.25, t + 0.25);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    g.gain.setValueAtTime(0, t + dur + 0.001);
-    bg.gain.value = 0.35;
-
-    a.connect(lp); b.connect(bg); bg.connect(lp);
-    lp.connect(g); g.connect(pianoGain);
-    a.start(t); b.start(t);
-    a.stop(t + dur + 0.05); b.stop(t + dur + 0.05);
-  }
-
-  function schedulePiano(t) {
-    if (Math.random() < 0.08) return;           // rest — the silences sell it
-
-    // Wander rather than jump: stay within a 7-semitone reach of the last note.
-    var near = MELODY.filter(function (m) { return Math.abs(m - lastNote) <= 7; });
-    var midi = pick(near.length ? near : MELODY);
-    lastNote = midi;
-
-    var vel = rand(0.5, 1);
-    pianoNote(midi, t, vel);
-
-    if (Math.random() < 0.1) {                  // an occasional two-note gesture
-      var other = midi + pick([3, 4, 7, 9]);
-      if (other <= 91) pianoNote(other, t + 0.18, vel * 0.8);
-    }
-  }
-
-  function nextGap() { return rand(1.5, 6); }
-
-  /**
-   * Lookahead scheduler. Everything is placed against ctx.currentTime, which
-   * is sample-accurate, while setInterval only has to be roughly on time —
-   * a setTimeout per note would stumble audibly every time the main thread
-   * is busy laying out a drag. (Chris Wilson, "A Tale of Two Clocks".)
-   */
-  function tick() {
-    if (!ctx) return;
-    var now = ctx.currentTime;
-
-    /* Resync first, and never skip it. If the tab was frozen the clock has
-       jumped, and the loops below would otherwise schedule every missed note
-       at once — the player comes back to a piano falling down the stairs. */
-    if (now - lastTickT > 1) {
-      nextChordT = now + 0.1;
-      nextNoteT = now + 0.1;
-    }
-    lastTickT = now;
-
-    if (nextChordT < now) nextChordT = now;
-    if (nextNoteT < now) nextNoteT = now;
-
-    while (nextChordT < now + LOOKAHEAD) {
-      scheduleChord(nextChordT);
-      nextChordT += CHORD_SECS;
-      scheduled++;
-    }
-    while (nextNoteT < now + LOOKAHEAD) {
-      schedulePiano(nextNoteT);
-      nextNoteT += nextGap();
-      scheduled++;
-    }
+  /** Media elements have no AudioParam, so ramp the volume by hand. */
+  function fadeTo(target, secs, then) {
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    if (!musicEl) return;
+    var from = musicEl.volume;
+    var steps = Math.max(1, Math.round((secs || 1) * 30));
+    var i = 0;
+    fadeTimer = setInterval(function () {
+      i++;
+      if (!musicEl) { clearInterval(fadeTimer); fadeTimer = null; return; }
+      try { musicEl.volume = clamp(from + (target - from) * (i / steps), 0, 1); }
+      catch (e) { /* ignore */ }
+      if (i >= steps) {
+        clearInterval(fadeTimer);
+        fadeTimer = null;
+        if (then) then();
+      }
+    }, 1000 / 30);
   }
 
   function startMusic(fade) {
-    if (dead || prefs.music <= 0 || musicTimer) return;
-    if (!ensure()) return;
-    resumeIfNeeded();
-    if (!pad) buildPad();
-
-    var t = ctx.currentTime;
-    padGain.gain.cancelScheduledValues(t);
-    padGain.gain.setValueAtTime(Math.max(padGain.gain.value, 0.0001), t);
-    padGain.gain.linearRampToValueAtTime(1, t + (fade || 4));
-
-    nextChordT = t + 0.1;
-    nextNoteT = t + 1.2;
-    lastTickT = t;
-    musicTimer = setInterval(tick, TICK_MS);
+    if (prefs.music <= 0) return;
+    if (!findMusicEl()) return;
+    try { musicEl.volume = 0; } catch (e) { /* ignore */ }
+    // Autoplay is refused until a gesture. The rejection is expected — the
+    // unlock handler calls back here once one arrives.
+    try {
+      var p = musicEl.play();
+      if (p && p['catch']) p['catch'](noop);
+    } catch (e) { return; }
+    fadeTo(musicVolume(), fade || 3);
   }
 
   function stopMusic() {
-    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
-    if (!ctx || !pad) return;
-    var t = ctx.currentTime;
-    padGain.gain.cancelScheduledValues(t);
-    padGain.gain.setValueAtTime(Math.max(padGain.gain.value, 0.0001), t);
-    padGain.gain.linearRampToValueAtTime(0, t + 1.2);
-
-    var dying = pad, dyingLfos = lfos;
-    pad = null; lfos = null;
-    // Tear down only after the fade — stopping a pad mid-sound is a pop.
-    setTimeout(function () {
-      try {
-        dying.forEach(function (v) { v.o1.stop(); v.o2.stop(); });
-        dyingLfos.forEach(function (l) { l.stop(); });
-      } catch (e) { /* already stopped */ }
-    }, 1400);
+    if (!musicEl) return;
+    fadeTo(0, 1.2, function () {
+      try { musicEl.pause(); } catch (e) { /* ignore */ }
+    });
   }
+
+  function musicPlaying() { return !!musicEl && !musicEl.paused; }
 
   /* ── Public controls ────────────────────────────────────── */
 
   Audio.get = function () { return { music: prefs.music, sfx: prefs.sfx }; };
 
   Audio.setMusic = function (v) {
-    var was = prefs.music;
     prefs.music = clamp(Number(v) || 0, 0, 1);
     writePrefs();
-    if (musicGain) ramp(musicGain.gain, gainFor(prefs.music, MUSIC_TRIM));
-    // Zero is a real mute, not just silence: tear the synth down so it stops
-    // costing CPU on a phone. Raising it from zero starts it again, with a
-    // short fade so the player hears the result inside their own gesture.
+    // Zero pauses the track rather than merely silencing it, so it stops
+    // decoding. Raising it from zero starts it again with a short fade, so
+    // the player hears the result inside their own gesture.
     if (prefs.music <= 0) stopMusic();
-    else if (was <= 0) startMusic(1.2);
+    else if (!musicPlaying()) startMusic(1.2);
+    else fadeTo(musicVolume(), 0.2);
   };
 
   Audio.setSfx = function (v) {
@@ -678,9 +523,9 @@
     return {
       ctx: !!ctx, dead: dead, running: !!ctx && ctx.state === 'running',
       live: live, played: played, dropped: dropped,
-      music: !!musicTimer, nextNoteT: nextNoteT, nextChordT: nextChordT,
-      chord: chordName, scheduled: scheduled,
-      gainMusic: musicGain ? musicGain.gain.value : null,
+      music: musicPlaying(),
+      musicVolume: musicEl ? musicEl.volume : null,
+      musicSrc: musicEl ? musicEl.getAttribute('src') : null,
       gainSfx: sfxGain ? sfxGain.gain.value : null
     };
   };
@@ -715,14 +560,12 @@
      Documented rather than hidden: this is a toy game, and a readable seam
      beats an unassertable private closure. */
   Audio._useContext = function (c) { injected = c; ctx = null; dead = false; noiseBuf = null; ensure(); };
-  Audio._tick = tick;
   Audio._startMusic = startMusic;
   Audio._stopMusic = stopMusic;
-  Audio._setLastTick = function (v) { lastTickT = v; };
+  Audio._musicEl = function () { return findMusicEl(); };
   Audio._lastDest = function () { return lastDest; };
-  Audio._setSchedule = function (t) { nextChordT = t; nextNoteT = t; };
   Audio._resetCounters = function () {
-    played = 0; dropped = 0; scheduled = 0; lastAt = {}; suppressUntil = {};
+    played = 0; dropped = 0; lastAt = {}; suppressUntil = {};
   };
   Audio._nodes = null;
 

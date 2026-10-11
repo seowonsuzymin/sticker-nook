@@ -235,6 +235,11 @@
 
 <div class="toast-stack" id="toastStack"></div>
 
+<!-- Background music. An <audio> element rather than decodeAudioData, because
+     on file:// a browser blocks the fetch() that decoding needs — and the game
+     is meant to open by double-clicking. js/audio.js drives it. -->
+<audio id="bgMusic" src="stickertrack.mp3" loop preload="auto"></audio>
+
 <script src="js/data/iso.js"></script>
 <script src="js/data/stickers.js"></script>
 <script src="js/data/rooms.js"></script>
