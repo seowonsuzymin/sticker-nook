@@ -45,7 +45,21 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-body.is-dragging { cursor: grabbing; user-select: none; }
+/* ── Tweezer cursor ──────────────────────────────────────────
+   There is no standard tweezers cursor, so it is a 32x32 inline SVG. Drawn
+   with the arms running up to a pink hinge at the top right and the tips at
+   the bottom left, eyedropper-style, with the hotspot on the tips — the
+   point that does the picking up. Open while hovering a sticker, pinched
+   while dragging one.
+
+   A keyword fallback follows each one, for anywhere SVG cursors are refused.
+   ------------------------------------------------------------ */
+:root {
+  --cur-tweezer: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2732%27%20height=%2732%27%20viewBox=%270%200%2032%2032%27%3E%3Cg%20fill=%27none%27%20stroke=%27%234a3b52%27%20stroke-width=%276.5%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M26%206%20Q15%2011%205%2023%27/%3E%3Cpath%20d=%27M26%206%20Q21%2017%2012%2029%27/%3E%3C/g%3E%3Cg%20fill=%27none%27%20stroke=%27%23e4ddea%27%20stroke-width=%273%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M26%206%20Q15%2011%205%2023%27/%3E%3Cpath%20d=%27M26%206%20Q21%2017%2012%2029%27/%3E%3C/g%3E%3Ccircle%20cx=%2726%27%20cy=%276%27%20r=%274.2%27%20fill=%27%23ffb7c9%27%20stroke=%27%234a3b52%27%20stroke-width=%272.2%27/%3E%3C/svg%3E") 8 26;
+  --cur-tweezer-shut: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2732%27%20height=%2732%27%20viewBox=%270%200%2032%2032%27%3E%3Cg%20fill=%27none%27%20stroke=%27%234a3b52%27%20stroke-width=%276.5%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M26%206%20Q13%2012%208%2026%27/%3E%3Cpath%20d=%27M26%206%20Q21%2017%208%2026%27/%3E%3C/g%3E%3Cg%20fill=%27none%27%20stroke=%27%23e4ddea%27%20stroke-width=%273%27%20stroke-linecap=%27round%27%3E%3Cpath%20d=%27M26%206%20Q13%2012%208%2026%27/%3E%3Cpath%20d=%27M26%206%20Q21%2017%208%2026%27/%3E%3C/g%3E%3Ccircle%20cx=%2726%27%20cy=%276%27%20r=%274.2%27%20fill=%27%23ffb7c9%27%20stroke=%27%234a3b52%27%20stroke-width=%272.2%27/%3E%3Ccircle%20cx=%278%27%20cy=%2726%27%20r=%272.6%27%20fill=%27%23ff8fb0%27%20stroke=%27none%27/%3E%3C/svg%3E") 8 26;
+}
+
+body.is-dragging { cursor: var(--cur-tweezer-shut), grabbing; user-select: none; }
 
 #app {
   height: 100dvh;
@@ -405,7 +419,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 }
 .sticker-art {
   width: 100%; height: 100%;
-  cursor: grab;
+  cursor: var(--cur-tweezer), grab;
   transform-origin: center;
   transition: filter .15s ease;
 }
@@ -439,7 +453,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   filter: drop-shadow(0 3px 3px rgba(74, 59, 82, .2));
   pointer-events: none;
 }
-.sticker-art:active { cursor: grabbing; }
+.sticker-art:active { cursor: var(--cur-tweezer-shut), grabbing; }
 .sticker.is-selected .sticker-art svg { filter: drop-shadow(0 0 4px rgba(255, 143, 176, .9)); }
 
 .sticker-frame {
@@ -552,7 +566,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   border: 2px solid var(--ink);
   border-radius: var(--r-md);
   box-shadow: 0 3px 0 rgba(74, 59, 82, .16);
-  cursor: grab;
+  cursor: var(--cur-tweezer), grab;
   touch-action: pan-x;
   user-select: none;
   transition: transform .12s ease;
@@ -570,7 +584,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .3));
 }
 
-.tray-item.is-locked { cursor: pointer; }
+.tray-item.is-locked { cursor: pointer; }   /* click to buy, not draggable */
 .tray-item.is-locked .tray-art svg { filter: grayscale(1) brightness(1.08); opacity: .45; }
 .tray-item.is-locked .tray-name { color: var(--ink-soft); }
 .tray-item.is-affordable { border-color: var(--gold-deep); box-shadow: 0 3px 0 rgba(233, 169, 43, .5); }
