@@ -90,7 +90,15 @@
     return p + 'Z';
   }
 
-  function wallPatternDef(theme, id) {
+  /* The slope of the room's horizontals, straight off the floor diamond. */
+  var ISO_DEG = Math.atan2(GEO.R[1] - GEO.C[1], GEO.R[0] - GEO.C[0]) * 180 / Math.PI;
+
+  /**
+   * `side` is -1 for the left wall, +1 for the right. The two walls slope
+   * opposite ways, so a pattern that has to lie in the wall plane needs one
+   * definition each.
+   */
+  function wallPatternDef(theme, id, side) {
     var ink = theme.wallInk, body;
     // NOTE: pattern contents sit inside <defs> but still inherit the root
     // stroke, so everything in here is wrapped in stroke="none".
@@ -110,8 +118,13 @@
           '<path d="' + starPath(55, 53, 7) + '" fill="' + ink + '"/>');
         break;
       case 'grid':
+        // Shear the tile onto the wall, so the horizontals run parallel to
+        // the wall's own top and bottom edges. Drawn square, the grid reads
+        // as a flat sheet pasted over the room. Verticals need no help —
+        // they are already vertical on both walls.
         body = tile(id, 62, 62,
-          '<path d="M0 0 H62 M0 0 V62" stroke="' + ink + '" stroke-width="5" fill="none"/>');
+          '<path d="M0 0 H62 M0 0 V62" stroke="' + ink + '" stroke-width="5" fill="none"/>',
+          'skewY(' + (side < 0 ? -ISO_DEG : ISO_DEG).toFixed(3) + ')');
         break;
       default:
         return { def: '', fill: null };
@@ -119,9 +132,11 @@
     return { def: body, fill: 'url(#' + id + ')' };
   }
 
-  function tile(id, w, h, content) {
+  function tile(id, w, h, content, transform) {
     return '<pattern id="' + id + '" width="' + w + '" height="' + h + '" ' +
-      'patternUnits="userSpaceOnUse"><g stroke="none">' + content + '</g></pattern>';
+      'patternUnits="userSpaceOnUse"' +
+      (transform ? ' patternTransform="' + transform + '"' : '') +
+      '><g stroke="none">' + content + '</g></pattern>';
   }
 
   /* ── Full room ─────────────────────────────────────────── */
@@ -129,7 +144,8 @@
   SN.buildRoom = function (theme) {
     var g = GEO;
     var pid = 'wp-' + theme.id;
-    var wp = wallPatternDef(theme, pid);
+    var wpL = wallPatternDef(theme, pid + '-l', -1);
+    var wpR = wallPatternDef(theme, pid + '-r', 1);
     var night = theme.mood === 'night';
 
     var leftWall = pts(g.CT, g.C, g.L, g.LT);
@@ -145,7 +161,7 @@
       'stroke="' + INK + '" stroke-width="4" stroke-linejoin="round" fill="none" aria-hidden="true">' +
 
       '<defs>' +
-      wp.def +
+      wpL.def + wpR.def +
       '<linearGradient id="shL-' + theme.id + '" gradientUnits="userSpaceOnUse" x1="500" y1="0" x2="40" y2="0">' +
       '<stop offset="0" stop-color="#000" stop-opacity=".16"/>' +
       '<stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>' +
@@ -165,11 +181,11 @@
 
       // ── walls ──
       '<polygon points="' + leftWall + '" fill="' + theme.wall + '" stroke="none"/>' +
-      (wp.fill ? '<polygon points="' + leftWall + '" fill="' + wp.fill + '" stroke="none" opacity=".9"/>' : '') +
+      (wpL.fill ? '<polygon points="' + leftWall + '" fill="' + wpL.fill + '" stroke="none" opacity=".9"/>' : '') +
       '<polygon points="' + leftWall + '" fill="url(#shL-' + theme.id + ')" stroke="none"/>' +
 
       '<polygon points="' + rightWall + '" fill="' + theme.wall + '" stroke="none"/>' +
-      (wp.fill ? '<polygon points="' + rightWall + '" fill="' + wp.fill + '" stroke="none" opacity=".9"/>' : '') +
+      (wpR.fill ? '<polygon points="' + rightWall + '" fill="' + wpR.fill + '" stroke="none" opacity=".9"/>' : '') +
       '<polygon points="' + rightWall + '" fill="url(#shR-' + theme.id + ')" stroke="none"/>' +
 
       // ── skirting boards ──
@@ -232,7 +248,8 @@
     var leftWall = pts(g.CT, g.C, g.L, g.LT);
     var rightWall = pts(g.CT, g.C, g.R, g.RT);
     var floor = pts(g.C, g.L, g.B, g.R);
-    var wp = wallPatternDef(theme, 'wpx-' + uid);
+    var wpL = wallPatternDef(theme, 'wpx-' + uid + '-l', -1);
+    var wpR = wallPatternDef(theme, 'wpx-' + uid + '-r', 1);
 
     var furniture = layout.slice()
       .sort(function (a, b) {
@@ -260,11 +277,11 @@
 
     return '<g transform="translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ') scale(' + s.toFixed(4) + ')" ' +
       'stroke="' + INK + '" stroke-width="4" stroke-linejoin="round" fill="none">' +
-      '<defs>' + wp.def + '</defs>' +
+      '<defs>' + wpL.def + wpR.def + '</defs>' +
       '<polygon points="' + leftWall + '" fill="' + theme.wall + '" stroke="none"/>' +
       '<polygon points="' + rightWall + '" fill="' + theme.wall + '" stroke="none"/>' +
-      (wp.fill ? '<polygon points="' + leftWall + '" fill="' + wp.fill + '" stroke="none" opacity=".9"/>' +
-        '<polygon points="' + rightWall + '" fill="' + wp.fill + '" stroke="none" opacity=".9"/>' : '') +
+      (wpL.fill ? '<polygon points="' + leftWall + '" fill="' + wpL.fill + '" stroke="none" opacity=".9"/>' +
+        '<polygon points="' + rightWall + '" fill="' + wpR.fill + '" stroke="none" opacity=".9"/>' : '') +
       '<polygon points="' + leftWall + '" fill="#000" opacity=".08" stroke="none"/>' +
       '<polygon points="' + floor + '" fill="' + theme.floor + '" stroke="none"/>' +
       '<g clip-path="url(#fclip-' + uid + ')">' + floorPattern(theme) + '</g>' +
@@ -298,20 +315,21 @@
    */
   SN.roomPreview = function (theme) {
     var g = GEO;
-    var wp = wallPatternDef(theme, 'pv-' + theme.id);
+    var wpL = wallPatternDef(theme, 'pv-' + theme.id + '-l', -1);
+    var wpR = wallPatternDef(theme, 'pv-' + theme.id + '-r', 1);
     var leftWall = pts(g.CT, g.C, g.L, g.LT);
     var rightWall = pts(g.CT, g.C, g.R, g.RT);
     var floor = pts(g.C, g.L, g.B, g.R);
 
     return '<svg viewBox="40 150 920 570" preserveAspectRatio="xMidYMid slice" ' +
       'stroke="' + INK + '" stroke-width="6" stroke-linejoin="round" fill="none" aria-hidden="true">' +
-      '<defs>' + wp.def +
+      '<defs>' + wpL.def + wpR.def +
       '<clipPath id="pvf-' + theme.id + '"><polygon points="' + floor + '"/></clipPath></defs>' +
       '<polygon points="' + leftWall + '" fill="' + theme.wall + '" stroke="none"/>' +
       '<polygon points="' + rightWall + '" fill="' + theme.wall + '" stroke="none"/>' +
-      (wp.fill
-        ? '<polygon points="' + leftWall + '" fill="' + wp.fill + '" stroke="none" opacity=".9"/>' +
-          '<polygon points="' + rightWall + '" fill="' + wp.fill + '" stroke="none" opacity=".9"/>'
+      (wpL.fill
+        ? '<polygon points="' + leftWall + '" fill="' + wpL.fill + '" stroke="none" opacity=".9"/>' +
+          '<polygon points="' + rightWall + '" fill="' + wpR.fill + '" stroke="none" opacity=".9"/>'
         : '') +
       '<polygon points="' + leftWall + '" fill="#000" opacity=".09" stroke="none"/>' +
       '<polygon points="' + floor + '" fill="' + theme.floor + '" stroke="none"/>' +
