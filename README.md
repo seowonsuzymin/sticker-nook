@@ -75,10 +75,30 @@ is playing.
 | --- | --- |
 | **⚙ → Music** | default 50%. Sliding to zero pauses the track so it stops decoding — it isn't merely silenced. |
 | **⚙ → Sound** | default 80%. Dragging it plays a sample blip so you can hear what you're setting. |
+| **⚙ → Cursor** | Tweezers (default), Hand, or Off. What the pointer looks like over a sticker. |
 
-Volumes are stored under their own key, `stickerNook.audio.v1` — **not** in the save file.
-How loud your speakers should be belongs to the device, so it survives switching nooks and
-"Reset progress", and isn't eaten by `migrate()`'s whitelist.
+## The cursor
+
+Over a sticker the pointer is a pair of tweezers — a 32×32 inline SVG, open on hover and
+pinched while dragging, with the hotspot on the tips the way an eyedropper cursor works.
+**⚙ → Cursor** switches it to a plain hand, or off entirely.
+
+Everything that picks a sticker up points at `--cur-pick` / `--cur-hold` rather than at an
+image, so the setting only redefines those two custom properties on `<html>` and the rules
+themselves never change. Locked tray items keep the normal pointer in every mode — they're
+click-to-buy, not draggable.
+
+Note that an invalid cursor `data:` URI fails **silently**, falling back to the keyword
+after it with nothing logged. If you edit the SVG, keep `<`, `>` and `#` percent-encoded,
+and check the test that asserts it still decodes as a 32px image.
+
+## Where preferences live
+
+Volumes are stored under `stickerNook.audio.v1` and the cursor under
+`stickerNook.cursor.v1` — **not** in the save file.
+Both belong to the device rather than to a save slot, so they survive switching nooks and
+"Reset progress", and aren't eaten by `migrate()`'s whitelist. Each is owned by the module
+that uses it — audio by `js/audio.js`, the cursor by `js/ui.js`.
 
 ### Adding a sound
 

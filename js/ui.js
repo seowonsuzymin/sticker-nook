@@ -8,6 +8,44 @@
 
   var coinAmount, coinPill, modalOverlay, modalEl, settingsOverlay, toastStack;
 
+  /* ── Cursor preference ──────────────────────────────────────
+     Which pointer shows over a sticker. Like the volumes, this belongs to
+     the device rather than to a save slot — it must not change when you
+     switch nooks, and "Reset progress" must not undo it — so it lives in its
+     own key instead of in SN.state, whose migrate() whitelist would drop it
+     anyway. Applied as a class on <html>; the CSS does the rest. */
+
+  var CURSOR_KEY = 'stickerNook.cursor.v1';
+  var CURSORS = ['tweezer', 'hand', 'off'];
+  var cursorMode = 'tweezer';
+
+  function readCursor() {
+    var v = null;
+    try { v = window.localStorage.getItem(CURSOR_KEY); } catch (e) { return; }
+    if (CURSORS.indexOf(v) >= 0) cursorMode = v;
+  }
+
+  function applyCursor() {
+    var root = document.documentElement;
+    CURSORS.forEach(function (m) { root.classList.toggle('cursor-' + m, m === cursorMode); });
+    var box = document.getElementById('curChoices');
+    if (!box) return;
+    box.querySelectorAll('.sr-choice').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.cursor === cursorMode);
+      b.setAttribute('aria-pressed', b.dataset.cursor === cursorMode ? 'true' : 'false');
+    });
+  }
+
+  /** Unknown values are ignored rather than applied, so a stale or hand-edited
+      key can't leave the game with no usable pointer. */
+  UI.setCursor = function (mode) {
+    if (CURSORS.indexOf(mode) < 0) return;
+    cursorMode = mode;
+    try { window.localStorage.setItem(CURSOR_KEY, mode); } catch (e) { /* full or blocked */ }
+    applyCursor();
+  };
+  UI.getCursor = function () { return cursorMode; };
+
   UI.init = function () {
     coinAmount = document.getElementById('coinAmount');
     coinPill = document.getElementById('coinPill');
@@ -15,6 +53,9 @@
     modalEl = document.getElementById('modal');
     settingsOverlay = document.getElementById('settingsOverlay');
     toastStack = document.getElementById('toastStack');
+
+    readCursor();
+    applyCursor();
 
     UI.renderCoins();
 
@@ -211,6 +252,13 @@
       SN.Audio.play('ui.preview');
     });
 
+    document.getElementById('curChoices').addEventListener('click', function (e) {
+      var b = e.target.closest('.sr-choice');
+      if (!b || b.dataset.cursor === cursorMode) return;   // re-tapping the active one is a no-op
+      SN.Audio.play('ui.chip');
+      UI.setCursor(b.dataset.cursor);
+    });
+
     document.getElementById('btnSettings').addEventListener('click', UI.openSettings);
     document.getElementById('btnCloseSettings').addEventListener('click', UI.closeSettings);
 
@@ -304,6 +352,8 @@
     var inRoom = !document.getElementById('app').hidden;
     document.getElementById('btnClearRoom').hidden = !inRoom;
     document.getElementById('btnDeleteRoom').hidden = !inRoom;
+
+    applyCursor();          // keep the choice highlighted correctly
 
     // Keep the sliders honest — volume can have changed from anywhere.
     var vol = SN.Audio.get();
