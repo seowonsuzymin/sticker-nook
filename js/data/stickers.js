@@ -14,6 +14,10 @@
      size   default width as a fraction of the room's width (0.02–0.6)
      flat   optional; set 1 on floor coverings (rugs, mats) so they always
             sort beneath anything standing on them
+     wall   optional; set 1 on art drawn flat and front-on, which hangs on a
+            wall rather than standing on the floor. It decides which point of
+            the sticker the room tests when working out what surface it is
+            on — see surfaceOf() in room.js
 
    Shelves — a piece can hold other pieces:
      shelves    on a host: [[x, y], …] mid-points, in the host's own 100-box,
@@ -196,7 +200,7 @@
         ell(37, 56, 8, 5.5, T(C.pink)[0], -32).replace('/>', ' stroke="none"/>')
     },
     {
-      id: 'clock-wall', name: 'Wall Clock', price: 0, cat: 'decor', size: 0.10,
+      id: 'clock-wall', name: 'Wall Clock', price: 0, cat: 'decor', size: 0.10, wall: 1,
       art:
         '<circle cx="50" cy="50" r="36" fill="' + T(C.cream)[2] + '"/>' +
         '<circle cx="50" cy="50" r="30" fill="' + T(C.cream)[1] + '"/>' +
@@ -393,7 +397,7 @@
 
     /* ── Wall pieces (flat — the room shears them onto the wall) ── */
     {
-      id: 'fairy-lights', name: 'Fairy Lights', price: 50, cat: 'decor', size: 0.28,
+      id: 'fairy-lights', name: 'Fairy Lights', price: 50, cat: 'decor', size: 0.28, wall: 1,
       art:
         ink('M3 26 Q26 58 50 38 Q74 18 97 46', 3) +
         ell(14, 44, 5, 6, T(C.yellow)[1]) + ell(31, 51, 5, 6, T(C.yellow)[0]) +
@@ -401,7 +405,7 @@
         ell(86, 39, 5, 6, T(C.yellow)[1])
     },
     {
-      id: 'window-round', name: 'Round Window', price: 75, cat: 'decor', size: 0.17,
+      id: 'window-round', name: 'Round Window', price: 75, cat: 'decor', size: 0.17, wall: 1,
       art:
         '<circle cx="50" cy="50" r="42" fill="' + T(C.cream)[2] + '"/>' +
         '<circle cx="50" cy="50" r="34" fill="' + T(C.blue)[0] + '"/>' +
@@ -410,7 +414,7 @@
         ink('M50 16 V84 M16 50 H84', 4)
     },
     {
-      id: 'curtain', name: 'Frilly Curtain', price: 55, cat: 'decor', size: 0.24,
+      id: 'curtain', name: 'Frilly Curtain', price: 55, cat: 'decor', size: 0.24, wall: 1,
       art:
         '<path d="M10 18 Q18 50 12 86 Q26 80 34 86 Q30 50 34 18 Z" fill="' + T(C.pink)[1] + '"/>' +
         '<path d="M66 18 Q70 50 66 86 Q74 80 88 86 Q82 50 90 18 Z" fill="' + T(C.pink)[1] + '"/>' +
@@ -419,7 +423,7 @@
         '<rect x="4" y="10" width="92" height="9" rx="4.5" fill="' + T(C.brown)[0] + '"/>'
     },
     {
-      id: 'frame-photo', name: 'Photo Frame', price: 35, cat: 'decor', size: 0.10,
+      id: 'frame-photo', name: 'Photo Frame', price: 35, cat: 'decor', size: 0.10, wall: 1,
       art:
         '<rect x="14" y="18" width="72" height="64" rx="8" fill="' + T(C.brown)[2] + '"/>' +
         '<rect x="22" y="26" width="56" height="48" rx="5" fill="' + T(C.cream)[0] + '"/>' +
@@ -427,7 +431,7 @@
         '<circle cx="63" cy="37" r="6" fill="' + T(C.yellow)[0] + '"/>'
     },
     {
-      id: 'poster-cat', name: 'Cat Poster', price: 55, cat: 'decor', size: 0.13,
+      id: 'poster-cat', name: 'Cat Poster', price: 55, cat: 'decor', size: 0.13, wall: 1,
       art:
         '<rect x="16" y="10" width="68" height="80" rx="6" fill="' + T(C.cream)[0] + '"/>' +
         '<path d="M33 48 L31 32 L45 41 Z" fill="' + T(C.lav)[1] + '"/>' +
@@ -437,14 +441,14 @@
         dot(42, 55, 2.2) + dot(58, 55, 2.2) + ink('M45 62 q5 4 10 0', 2.2)
     },
     {
-      id: 'mirror-oval', name: 'Oval Mirror', price: 60, cat: 'decor', size: 0.13,
+      id: 'mirror-oval', name: 'Oval Mirror', price: 60, cat: 'decor', size: 0.13, wall: 1,
       art:
         ell(50, 50, 32, 42, T(C.brown)[2]) +
         ell(50, 50, 25, 35, T(C.blue)[0]) +
         ink('M38 34 L30 52 M46 32 L38 44', 4)
     },
     {
-      id: 'garland-star', name: 'Star Garland', price: 45, cat: 'decor', size: 0.30,
+      id: 'garland-star', name: 'Star Garland', price: 45, cat: 'decor', size: 0.30, wall: 1,
       art:
         ink('M2 22 Q50 58 98 22', 3) +
         [[14, 42], [32, 52], [50, 56], [68, 52], [86, 42]].map(function (s, i) {
@@ -452,7 +456,7 @@
         }).join('')
     },
     {
-      id: 'bunting', name: 'Bunting Flags', price: 40, cat: 'decor', size: 0.30,
+      id: 'bunting', name: 'Bunting Flags', price: 40, cat: 'decor', size: 0.30, wall: 1,
       art:
         ink('M2 26 Q50 50 98 26', 3) +
         [[12, 36, C.pink], [29, 44, C.yellow], [50, 47, C.mint], [71, 44, C.blue], [88, 36, C.lav]]
@@ -462,7 +466,7 @@
           }).join('')
     },
     {
-      id: 'rainbow', name: 'Rainbow', price: 65, cat: 'decor', size: 0.18,
+      id: 'rainbow', name: 'Rainbow', price: 65, cat: 'decor', size: 0.18, wall: 1,
       art:
         '<path d="M6 76 A44 44 0 0 1 94 76 L78 76 A28 28 0 0 0 22 76 Z" fill="' + T(C.pink)[1] + '"/>' +
         '<path d="M22 76 A28 28 0 0 1 78 76 L64 76 A14 14 0 0 0 36 76 Z" fill="' + T(C.yellow)[1] + '"/>' +
@@ -470,7 +474,7 @@
         ell(14, 80, 13, 8, T(C.white)[0]) + ell(86, 80, 13, 8, T(C.white)[0])
     },
     {
-      id: 'cloud', name: 'Fluffy Cloud', price: 30, cat: 'decor', size: 0.15,
+      id: 'cloud', name: 'Fluffy Cloud', price: 30, cat: 'decor', size: 0.15, wall: 1,
       art:
         '<path d="M22 70 Q6 70 6 56 Q6 44 20 43 Q22 26 40 26 Q54 26 59 38 Q78 36 82 50 Q94 54 90 66 Q88 70 78 70 Z" fill="' + T(C.white)[1] + '"/>' +
         '<path d="M59 38 Q78 36 82 50 Q94 54 90 66 Q88 70 78 70 L52 70 Z" fill="' + T(C.white)[2] + '" stroke="none"/>' +

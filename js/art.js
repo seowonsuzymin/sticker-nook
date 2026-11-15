@@ -253,8 +253,8 @@
 
     var furniture = layout.slice()
       .sort(function (a, b) {
-        return SN.stickerDepth(a, SN.surfaceAt(a.x, a.y)) -
-          SN.stickerDepth(b, SN.surfaceAt(b.x, b.y));
+        return SN.stickerDepth(a, SN.surfaceOf(a)) -
+          SN.stickerDepth(b, SN.surfaceOf(b));
       })
       .map(function (p) {
         var size = p.size * g.W;
@@ -265,7 +265,7 @@
 
         // Same plane shear the decorate view uses — wall pieces lie on the
         // wall, floor pieces are already drawn isometric.
-        var surface = SN.surfaceAt(p.x, p.y);
+        var surface = SN.surfaceOf(p);
         var skew = surface === 'wall-left' ? -SN.ISO_DEG
           : surface === 'wall-right' ? SN.ISO_DEG : 0;
         var t = (skew ? 'translate(' + cx + ' ' + cy + ') skewY(' + skew.toFixed(3) +

@@ -119,6 +119,25 @@
     return 'floor';
   }
 
+  /** How far below a placement's centre its feet are, in stage-height units. */
+  function baseDrop(p) { return p.size * (SN.ISO.GY / 100 - 0.5) * (SN.GEO.W / SN.GEO.H); }
+
+  /**
+   * Which surface a placement is on.
+   *
+   * The point to test is not the same for both kinds of sticker. A standing
+   * piece belongs to whatever its *feet* rest on: a tall shelf's centre
+   * drifts up the wall long before its base leaves the floor, and testing the
+   * centre made it snap flat against the wall while it was plainly still
+   * standing on the floor. Art drawn flat and front-on has no feet — it hangs
+   * from the middle — so that is judged by its centre.
+   */
+  function surfaceOf(p) {
+    var def = SN.STICKER_BY_ID[p.id];
+    if (def && def.wall) return surfaceAt(p.x, p.y);
+    return surfaceAt(p.x, p.y + baseDrop(p));
+  }
+
   /**
    * Depth for stacking: how far forward the sticker's *base* sits, not its
    * centre — that's what decides which of two overlapping pieces is nearer.
@@ -139,7 +158,7 @@
     // its base being nearer the viewer than theirs.
     if (p.on != null && !p.layer) {
       var host = findPlacement(p.on);
-      if (host) return depthZ(host, surfaceAt(host.x, host.y)) + 1 + (p.slot || 0);
+      if (host) return depthZ(host, surfaceOf(host)) + 1 + (p.slot || 0);
     }
     var drop = (SN.ISO.GY / 100 - 0.5) * (SN.GEO.W / SN.GEO.H);
     var base = p.y + p.size * drop;
@@ -265,12 +284,13 @@
   // Shared with the hex-grid miniatures in art.js, so a room's thumbnail
   // orients and stacks its pieces exactly the way the real room does.
   SN.surfaceAt = surfaceAt;
+  SN.surfaceOf = surfaceOf;
   SN.stickerDepth = depthZ;
   SN.ISO_DEG = ISO_DEG;
 
   function applyTransform(el, placement) {
     var p = resolved(placement);
-    var surface = surfaceAt(p.x, p.y);
+    var surface = surfaceOf(p);
     var onFloor = surface === 'floor';
 
     // Sticker art is already drawn isometric, so a piece standing on the floor
