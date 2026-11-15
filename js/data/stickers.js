@@ -56,7 +56,7 @@
     green: '#8fd99f', greenD: '#5fb87a',
     red: '#ff8f8f', redD: '#e96b6b',
     gray: '#ded7e6', grayD: '#b8aec6',
-    slate: '#9aa8c4',
+    slate: '#9aa8c4', greige: '#d6c9b8',
     dark: '#6b5a78'
   };
   SN.PALETTE = C;
@@ -120,6 +120,26 @@
       blob(50, 66, 22, 21, coat) +
       ell(50, 72, 14.5, 11.5, T(belly)[0]) +
       extra;
+  }
+
+  /* ── Hollow carcasses ───────────────────────────────────────
+     A recess in the down-left face. You only ever see the interior *through*
+     the opening, so every inner surface has to be clipped to it — drawn
+     unclipped, a receding shelf spills past the carcass and reads as a tray
+     sticking out. The opening's left and right edges are vertical in screen
+     space, which makes the clip a closed-form quad rather than a clipPath. */
+
+  /**
+   * The floor of one cubby: front edge on the opening plane, receding by
+   * `depth`, with the far corner cut back to the opening's right edge.
+   */
+  function cubbyFloor(x, y, w, depth, fill) {
+    return I.poly([
+      [x, y],
+      [x + w, y + w * R],
+      [x + w, y + (w - 2 * depth) * R],
+      [x + depth, y - depth * R]
+    ], fill, ' stroke="none"');
   }
 
   /** A five-pointed star, flat-filled. */
@@ -266,6 +286,28 @@
         faceL([29, 80.9], 28, 42, T(C.brown)[2]) +
         faceL([29, 68.6], 28, 2.6, T(C.brown)[0]) +
         faceL([29, 53.7], 28, 2.6, T(C.brown)[0])
+    },
+    {
+      id: 'shelf-tall', name: 'Tall Shelf', price: 140, cat: 'furniture', size: 0.24,
+      // A narrow five-cube tower. The cubbies are hollow rather than a flat
+      // inset panel: each shows its own floor receding into the carcass,
+      // which is what gives the piece its depth. Greige rather than brown,
+      // so the two shelves read apart in the tray.
+      shelves: [[45, 85.0], [45, 71.3], [45, 57.5], [45, 43.8], [45, 30.0]],
+      shelfSpan: 13,
+      art: (function () {
+        var G = C.greige;
+        var light = T(G)[0];
+        var deep = I.mix(G, I.INK, 0.42);     // the back wall, well out of the light
+        var X = 36, W = 14, BOT = 83.5, H = 66.5, D = 5, TH = 2.2;
+        var floors = [83.5, 69.76, 56.02, 42.28, 28.54];
+        var boards = [71.96, 58.22, 44.48, 30.74];
+
+        return box(50, 86, 10, 7, 72, G) +
+          faceL([X, BOT], W, H, deep) +       // the opening, dark all the way through
+          floors.map(function (y) { return cubbyFloor(X, y, W, D, light); }).join('') +
+          boards.map(function (y) { return faceL([X, y], W, TH, light); }).join('');
+      }())
     },
     {
       id: 'beanbag', name: 'Bean Bag', price: 75, cat: 'furniture', size: 0.16,

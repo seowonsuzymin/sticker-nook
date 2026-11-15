@@ -377,5 +377,5 @@ sorting for free; stand them on the ground line `ISO.GY` like anything else.
 ## Tuning the economy
 
 Each game keeps its own constants at the top of its file — run length, penalties, multiplier
-caps and per-item values. A strong run earns roughly 300–500 coins; unlocking all 40 stickers
-and all 5 rooms costs about 3,800.
+caps and per-item values. A strong run earns roughly 300–500 coins; the whole
+catalogue — every sticker, wallpaper and floor — comes to about 5,800.
