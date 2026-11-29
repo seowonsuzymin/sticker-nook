@@ -123,6 +123,7 @@
     var label = kind === 'wall' ? 'wallpaper' : 'floor';
 
     if (owns(id)) {
+      SN.History.record();
       SN.Audio.play('ui.chip');
       SN.applySurface(SN.state.activeRoom, kind, id);
       SN.Room.render();
@@ -155,6 +156,7 @@
           label: 'Buy & apply', primary: true, onClick: function () {
             if (!SN.spendCoins(sf.price)) return;
             (kind === 'wall' ? SN.state.ownedWalls : SN.state.ownedFloors).push(id);
+            SN.History.record();
             SN.applySurface(SN.state.activeRoom, kind, id);
             SN.save();
             SN.emit('owned');

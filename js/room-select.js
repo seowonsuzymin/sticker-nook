@@ -259,6 +259,10 @@
     if (!SN.roomDef(id)) return;
     SN.Audio.play('room.enter');
     SN.state.activeRoom = id;
+    // Clear eagerly, not on the next edit: an undo left over from the last
+    // room would restore into *that* room, silently rewriting one you are
+    // no longer looking at.
+    SN.History.reset();
     SN.save();
     RS.hide();
     SN.Room.render();

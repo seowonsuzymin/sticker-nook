@@ -41,7 +41,7 @@ you're currently in. Deleting a nook from the picker removes just that slot's sa
 1. Pick a room from the hex grid, then decorate it: drag stickers from the tray into the
    isometric room, corner handles to resize / rotate / flip, the top handle to push a piece
    in front of or behind the others, ✕ to delete. `Delete` and `Esc` work on the selected
-   sticker too. The ← button goes back to the grid.
+   sticker too, and `Cmd/Ctrl+Z` undoes (`Shift` to redo). The ← button goes back to the grid.
 2. Most stickers and rooms are locked behind coins.
 3. Coins come only from the mini-games. **"Earn Coins" deals you one at random** (never the
    same one twice in a row) — see below.
@@ -135,6 +135,7 @@ js/
   profiles.js         save slots: index, per-profile keys, outfit colours
   state.js            state shape + localStorage save/load/reset + event bus
   art.js              isometric room renderer, hex tiles, profile avatars
+  history.js          undo/redo for the room, and the Cmd/Ctrl+Z shortcut
   room.js             placed stickers: drag, resize, rotate, flip, delete,
                       surface detection, plane shear, depth sorting
   tray.js             sticker tray, category filters, purchase flow
@@ -187,6 +188,32 @@ the same angle, `atan(135/460) ≈ 16.35°`. Placed stickers are fitted to that:
 
 The hex-grid miniatures reuse the same `SN.surfaceAt` / `SN.stickerDepth`, so a room's
 thumbnail is arranged exactly like the room itself.
+
+## Undo and redo
+
+`Cmd/Ctrl+Z` undoes, `Cmd/Ctrl+Shift+Z` or `Ctrl+Y` redoes, up to 40 steps. It covers
+everything you do to a room: placing, moving, resizing, rotating, flipping, stacking,
+deleting, clearing, shelving, and the wallpaper and floor.
+
+It works on **snapshots rather than commands** — `js/history.js` copies the room's layout
+and style before each change. A layout is a handful of small objects, so copying it whole
+is cheaper to reason about than keeping a do/undo pair per action, and it cannot miss a
+mutation path. That matters here because one drag can move a sticker, lift it off a shelf
+and snap it onto another before the pointer comes up; a snapshot makes all of that a single
+step. Drags record on their first movement, so a drag is one undo step rather than dozens.
+
+Two deliberate boundaries:
+
+- **It never touches your wallet.** Coins, unlocks, rooms and nooks are out of scope — undo
+  rearranges furniture, it doesn't refund. Buying a wallpaper and undoing takes the paper
+  back off the wall but leaves it bought, so there's no path to an inconsistent purse.
+- **History belongs to the room you're in**, and is cleared the moment you enter another
+  one. A leftover snapshot names the room it came from, so without that an undo could
+  restore into a room you'd already left and silently rewrite it.
+
+The shortcut only fires while the decorate view is actually open — not over the room grid
+or the nook picker, not behind a modal or a mini-game, and not while a text field has
+focus.
 
 ## Shelves
 

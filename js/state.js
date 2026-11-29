@@ -241,6 +241,8 @@
   SN.resetProgress = function () {
     try { window.localStorage.removeItem(saveKey()); } catch (e) { /* ignore */ }
     SN.state = freshState();
+    // There is nothing left to undo back to. (Guarded: state.js loads first.)
+    if (SN.History) SN.History.reset();
     SN.save(true);
   };
 

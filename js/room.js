@@ -348,6 +348,7 @@
     var list = SN.currentLayout();
     var i = list.findIndex(function (p) { return p.uid === uid; });
     if (i === -1) return;
+    SN.History.record();
     SN.Audio.play('sticker.remove');
     // anything shelved here keeps its spot in the room instead of vanishing
     list.forEach(function (q) { if (q.on === uid) unshelve(q); });
@@ -364,6 +365,7 @@
   };
 
   Room.clearRoom = function () {
+    SN.History.record();
     // Bulk clear doesn't go through Room.remove, so it needs its own sweep.
     SN.Audio.play('sticker.remove');
     SN.state.layouts[SN.state.activeRoom] = [];
@@ -391,6 +393,7 @@
       slot: 0,
       z: topZ() + 1
     };
+    SN.History.record();
     // trySnap plays its own sound and mutes this one when it lands on a shelf.
     trySnap(p);
     SN.Audio.play('sticker.place');
@@ -437,6 +440,7 @@
 
       drag(el, e, function (ev) {
         if (!moved) {
+          SN.History.record();            // one step for the whole drag
           unshelve(live);                 // a tap selects; only a drag lifts it off
           SN.Audio.play('sticker.pick');  // the latch makes this once per drag
         }
@@ -465,8 +469,10 @@
       var c = centerPx(from, r);
       var startDist = Math.hypot(e.clientX - c.x, e.clientY - c.y) || 1;
       var startSize = from.size;
+      var recorded = false;
 
       drag(el, e, function (ev) {
+        if (!recorded) { SN.History.record(); recorded = true; }
         var rr = stageRect();
         var cc = centerPx(live, rr);
         var d = Math.hypot(ev.clientX - cc.x, ev.clientY - cc.y);
@@ -488,9 +494,10 @@
       var startAngle = Math.atan2(e.clientY - c.y, e.clientX - c.x);
       var startRot = from.rot;
 
-      var lastDetent = null;
+      var lastDetent = null, turned = false;
 
       drag(el, e, function (ev) {
+        if (!turned) { SN.History.record(); turned = true; }
         var rr = stageRect();
         var cc = centerPx(live, rr);
         var a = Math.atan2(ev.clientY - cc.y, ev.clientX - cc.x);
@@ -517,6 +524,7 @@
       e.stopPropagation();
       var live = findPlacement(p.uid);
       if (!live) return;
+      SN.History.record();
       live.flip = live.flip ? 0 : 1;
       SN.Audio.play('sticker.flip');
       applyTransform(el, live);
@@ -528,6 +536,7 @@
       e.stopPropagation();
       var live = findPlacement(p.uid);
       if (!live) return;
+      SN.History.record();
       var next = LAYER_MODES[(LAYER_MODES.indexOf(layerMode(live)) + 1) % LAYER_MODES.length];
       live.layer = next.v;
       // Pitch says which way it went: up for front, down for back, flat for auto.

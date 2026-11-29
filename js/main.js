@@ -13,6 +13,7 @@
   function start() {
     SN.Profiles.init();
     SN.Audio.init();            // reads volumes; the context waits for a gesture
+    SN.History.init();          // Cmd/Ctrl+Z on the decorate stage
     SN.UI.init();               // modal / toast / settings chrome — no state needed yet
     SN.ProfileScreen.init();
     SN.RoomSelect.init();
@@ -24,6 +25,7 @@
     if (!SN.Profiles.setActive(profileId)) return;
     SN.Profiles.touch();
     SN.load();
+    SN.History.reset();         // a new nook starts with a clean history
 
     // One arrival sound for the whole transition: RoomSelect.show() and the
     // welcome toast below would otherwise pile two more on top of it.
