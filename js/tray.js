@@ -123,10 +123,10 @@
     var label = kind === 'wall' ? 'wallpaper' : 'floor';
 
     if (owns(id)) {
+      SN.Audio.play('ui.chip');
       SN.applySurface(SN.state.activeRoom, kind, id);
       SN.Room.render();
       Tray.render();
-      SN.UI.toast('✨ ' + sf.name + ' applied.');
       return;
     }
 
@@ -159,7 +159,7 @@
             SN.save();
             SN.emit('owned');
             SN.Room.render();
-            SN.UI.toast('✨ ' + sf.name + ' unlocked and applied!');
+            SN.UI.toast('✨ ' + sf.name + ' unlocked!');
           }
         }
       ]
