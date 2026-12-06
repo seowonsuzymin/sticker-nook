@@ -19,7 +19,9 @@
 
   /** Freshly-installed state. */
   function freshState() {
-    var owned = SN.STICKERS.filter(function (s) { return s.price === 0; })
+    // PLACEABLE, not STICKERS: the free book sets live outside the tray
+    // catalogue but still need to start out owned.
+    var owned = SN.PLACEABLE.filter(function (s) { return s.price === 0; })
       .map(function (s) { return s.id; });
     var layouts = {};
     SN.ROOMS.forEach(function (r) { layouts[r.id] = []; });

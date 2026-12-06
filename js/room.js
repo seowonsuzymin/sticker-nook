@@ -265,6 +265,62 @@
     return true;
   }
 
+  /** What sits in each cubby, bottom slot first. null where empty. */
+  Room.shelfContents = function (hostUid) {
+    var host = findPlacement(hostUid);
+    var hd = host && SN.STICKER_BY_ID[host.id];
+    var n = (hd && hd.shelves) ? hd.shelves.length : 0;
+    var out = [];
+    while (out.length < n) out.push(null);
+    SN.currentLayout().forEach(function (q) {
+      if (q.on === hostUid && q.slot < n) out[q.slot] = q.id;
+    });
+    return out;
+  };
+
+  /**
+   * Put a book set in one cubby, swap what is already there, or pass null to
+   * empty it. Everything the shelf picker does goes through here, so it is
+   * also the single place the undo step is recorded.
+   */
+  Room.setShelf = function (hostUid, slot, stickerId) {
+    var host = findPlacement(hostUid);
+    var hd = host && SN.STICKER_BY_ID[host.id];
+    if (!hd || !hd.shelves || !hd.shelves[slot]) return false;
+    if (stickerId && !SN.owns(stickerId)) return false;
+
+    var list = SN.currentLayout();
+    var existing = null;
+    list.forEach(function (q) { if (q.on === hostUid && q.slot === slot) existing = q; });
+    if (existing && existing.id === stickerId) return false;      // already that
+    if (!existing && !stickerId) return false;                     // already empty
+
+    SN.History.record();
+
+    if (!stickerId) {
+      list.splice(list.indexOf(existing), 1);
+      SN.Audio.play('sticker.remove');
+    } else if (existing) {
+      existing.id = stickerId;
+      SN.Audio.play('sticker.snap');
+    } else {
+      list.push({
+        uid: SN.state.nextUid++,
+        id: stickerId,
+        x: host.x, y: host.y, size: host.size,
+        rot: 0, flip: 0, layer: 0,
+        on: hostUid, slot: slot,
+        z: topZ() + 1
+      });
+      SN.Audio.play('sticker.snap');
+    }
+
+    SN.save();
+    SN.emit('layout');
+    Room.render();
+    return true;
+  };
+
   /** Lift a piece off its shelf, leaving it where it visually was. */
   function unshelve(live) {
     if (live.on == null) return;
@@ -450,7 +506,13 @@
         live.y = SN.clamp((ev.clientY - rr.top) / rr.height + grabDY, EDGE, 1 - EDGE);
         applyTransform(el, live);
       }, function () {
-        if (!moved) return;
+        if (!moved) {
+          // A tap on something with cubbies opens its book picker. The drag
+          // threshold above means dragging the shelf never triggers this.
+          var def = SN.STICKER_BY_ID[live.id];
+          if (def && def.shelves) SN.UI.offerShelfFill(live.uid);
+          return;
+        }
         if (!trySnap(live)) SN.Audio.play('sticker.drop');
         applyTransform(el, live);
         SN.save();

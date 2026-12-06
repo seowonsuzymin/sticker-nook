@@ -190,6 +190,105 @@
     });
   };
 
+  /* ── Filling a bookshelf ────────────────────────────────────
+     Tapping a shelf opens one dialog for the whole thing: a row per cubby,
+     laid out top to bottom the way the shelf actually reads, with every book
+     set to choose from and a blank to empty it. Doing the whole shelf in one
+     place beats hunting for a small cubby to tap, and works the same whether
+     the shelf has three or five. */
+
+  function shelfLabels(n) {
+    if (n === 3) return ['Top', 'Middle', 'Bottom'];
+    return Array.apply(null, Array(n)).map(function (_, i) { return 'Shelf ' + (i + 1); });
+  }
+
+  UI.offerShelfFill = function (hostUid) {
+    var host = (SN.currentLayout() || []).filter(function (p) { return p.uid === hostUid; })[0];
+    var def = host && SN.STICKER_BY_ID[host.id];
+    if (!def || !def.shelves) return;
+
+    var sets = SN.BOOKSETS;
+    var n = def.shelves.length;
+    var filled = SN.Room.shelfContents(hostUid);
+    var labels = shelfLabels(n);
+
+    // Slot 0 is the bottom cubby, so walk down from the top for display.
+    var rows = '';
+    for (var row = 0; row < n; row++) {
+      var slot = n - 1 - row;
+      var here = filled[slot];
+      rows += '<div class="sf-row"><span class="sf-label">' + labels[row] + '</span>' +
+        '<div class="sf-opts">' +
+        '<button class="sf-opt sf-empty' + (here ? '' : ' is-on') + '" ' +
+        'data-slot="' + slot + '" data-set="" title="Leave empty">–</button>' +
+        sets.map(function (bk) {
+          var owned = SN.owns(bk.id);
+          return '<button class="sf-opt' + (here === bk.id ? ' is-on' : '') +
+            (owned ? '' : ' is-locked') + '" data-slot="' + slot + '" data-set="' + bk.id +
+            '" title="' + esc(bk.name) + (owned ? '' : ' — ' + bk.price + ' coins') + '">' +
+            SN.stickerSVG(bk.id) +
+            (owned ? '' : '<span class="sf-price">' + bk.price + '</span>') +
+            '</button>';
+        }).join('') +
+        '</div></div>';
+    }
+
+    UI.modal({
+      title: 'Fill ' + esc(def.name),
+      body: '<div class="sf-grid">' + rows + '</div>',
+      actions: [{ label: 'Done', primary: true }]
+    });
+
+    document.querySelectorAll('#modalBody .sf-opt').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var slot = +b.dataset.slot, id = b.dataset.set || null;
+
+        if (id && !SN.owns(id)) { offerBookSet(id, hostUid); return; }
+        SN.Room.setShelf(hostUid, slot, id);
+        UI.offerShelfFill(hostUid);       // redraw so the ticks keep up
+      });
+    });
+  };
+
+  /** Buying a set from inside the picker, then going straight back to it. */
+  function offerBookSet(id, hostUid) {
+    var bk = SN.STICKER_BY_ID[id];
+    if (!bk) return;
+
+    if (SN.state.coins < bk.price) {
+      UI.modal({
+        art: SN.stickerSVG(id),
+        title: 'Not quite yet!',
+        body: '<b>' + esc(bk.name) + '</b> costs ' + coin(bk.price) + '. You need ' +
+          coin(bk.price - SN.state.coins) + ' more — play a mini-game to earn them.',
+        actions: [
+          { label: 'Back', ghost: true, onClick: function () { UI.offerShelfFill(hostUid); } },
+          { label: 'Earn coins', primary: true, onClick: function () { SN.Arcade.openRandom(); } }
+        ]
+      });
+      return;
+    }
+
+    UI.modal({
+      art: SN.stickerSVG(id),
+      title: 'Unlock ' + esc(bk.name) + '?',
+      body: 'This set costs ' + coin(bk.price) + '. Once it\'s yours you can put it on any ' +
+        'shelf, in as many rooms as you like.',
+      actions: [
+        { label: 'Cancel', ghost: true, onClick: function () { UI.offerShelfFill(hostUid); } },
+        {
+          label: 'Unlock', primary: true, onClick: function () {
+            if (!SN.spendCoins(bk.price)) return;
+            SN.state.owned.push(id);
+            SN.save();
+            SN.emit('owned');
+            UI.offerShelfFill(hostUid);
+          }
+        }
+      ]
+    });
+  }
+
   /* ── Modal ─────────────────────────────────────────────── */
 
   UI.modal = function (opts) {

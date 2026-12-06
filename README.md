@@ -217,9 +217,23 @@ focus.
 
 ## Shelves
 
-The bookshelf ships **empty**. Drop a book set on it and the books settle into
-the nearest free shelf, sized and squared to it; drop one anywhere else and it
-stays an ordinary sticker you can put on a table or the floor.
+Both bookshelves ship **empty**. **Tap one and a dialog opens for the whole
+shelf**: a row per cubby, listed top to bottom the way the shelf reads, with every
+book set to choose from and a blank to empty it again. One dialog beats hunting
+for a small cubby to tap, and it works the same whether the shelf has three
+cubbies or five.
+
+Three sets are free from the start; four more cost coins and show a price in the
+picker, where tapping one offers to buy it and drops you straight back.
+
+Book sets are **not tray stickers** — the picker is the only way to put them
+anywhere. They live in `SN.BOOKSETS` rather than `SN.STICKERS`, so the tray
+neither browses nor counts them, but they stay in `SN.STICKER_BY_ID` so artwork,
+placements and the shelving maths resolve as before. Dropping them from the
+lookup entirely would make `migrate()` delete every book already on a shelf.
+
+`SN.PLACEABLE` is both lists together, which is what `freshState()` reads so the
+free sets start out owned.
 
 A shelved piece keeps **no position of its own** — `on` names its host and `slot`
 which shelf, and everything else is derived from the host. So books follow their
@@ -228,6 +242,17 @@ sync. Their size and resize/rotate/flip handles are hidden while they're shelved
 since the shelf decides those; drag one off to get them back. Deleting a
 bookshelf leaves its books in the room where they were rather than taking them
 with it.
+
+Spines are drawn outlined, unlike the flat shading `faceL()` puts on a box face.
+The ordinary 3px weight is right even though a set renders at about a third size
+inside a shelf — it lands near one unit there, a hairline that ties the books to
+everything around them. Scaling the stroke up to match the shelf's own outline
+makes a four-unit spine almost entirely outline, which is worse than none.
+
+Tapping is a *tap*, not a drag — the existing drag threshold means dragging a
+shelf still just moves it. `Room.setShelf(hostUid, slot, stickerId)` is the single
+way the picker changes anything (null empties a cubby), which is also the one
+place its undo step is recorded.
 
 Any sticker can become a shelf or a shelvable, with four fields — a host declares
 `shelves` (slot anchor points in its own 100-box) and `shelfSpan` (how wide a slot

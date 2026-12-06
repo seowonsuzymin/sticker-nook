@@ -454,11 +454,11 @@ body.is-dragging { cursor: var(--cur-hold); user-select: none; }
    reachable even when something nearer is drawn over it. */
 .sticker.is-selected { z-index: 99999 !important; }
 
-/* A shelved piece takes its size, angle and facing from the shelf holding
-   it, so those handles would be no-ops. Drag it off to get them back. */
-.sticker.is-shelved .s-size,
-.sticker.is-shelved .s-rot,
-.sticker.is-shelved .s-flip { display: none; }
+/* Books on a shelf are part of the shelf, not pieces in their own right:
+   the shelf's picker puts them there and takes them away. Letting the
+   pointer through means a tap anywhere on a filled shelf — books included —
+   reaches the shelf underneath and opens that picker. */
+.sticker.is-shelved { pointer-events: none; }
 .sticker-art svg {
   width: 100%; height: 100%; display: block;
   filter: drop-shadow(0 3px 3px rgba(74, 59, 82, .2));
@@ -530,6 +530,9 @@ body.is-dragging { cursor: var(--cur-hold); user-select: none; }
 
 .tray {
   flex: none;
+  /* Lifts the scrollbar off the very bottom edge of the window, where it is
+     awkward to grab. */
+  padding-bottom: 8px;
   background: rgba(255, 255, 255, .82);
   backdrop-filter: blur(8px);
   border: 3px solid var(--ink);
@@ -563,11 +566,30 @@ body.is-dragging { cursor: var(--cur-hold); user-select: none; }
 .tray-scroll {
   display: flex; gap: 9px;
   overflow-x: auto;
-  padding: 8px 16px 12px;
-  scrollbar-width: thin;
+  padding: 8px 16px 10px;
 }
-.tray-scroll::-webkit-scrollbar { height: 6px; }
-.tray-scroll::-webkit-scrollbar-thumb { background: #e6d6e2; border-radius: 99px; }
+/* No `scrollbar-width` on this element. Setting it makes Chrome ignore the
+   ::-webkit-scrollbar rules below and use the platform scrollbar instead —
+   which on macOS is an overlay that occupies no space and fades out a moment
+   after you stop scrolling, so there was nothing left to grab. Styling the
+   pseudo-elements gives a real, permanent bar on every platform. */
+.tray-scroll::-webkit-scrollbar { height: 12px; }
+.tray-scroll::-webkit-scrollbar-track {
+  background: var(--pink-pale);
+  border-radius: 99px;
+  margin: 0 14px;
+}
+.tray-scroll::-webkit-scrollbar-thumb {
+  background: var(--pink);
+  border: 2px solid var(--pink-pale);
+  border-radius: 99px;
+}
+.tray-scroll::-webkit-scrollbar-thumb:hover { background: var(--pink-deep); }
+
+/* Firefox has no ::-webkit-scrollbar, so colour the standard one there. */
+@supports not selector(::-webkit-scrollbar) {
+  .tray-scroll { scrollbar-width: auto; scrollbar-color: var(--pink) var(--pink-pale); }
+}
 
 .tray-item {
   flex: 0 0 84px;
@@ -1001,6 +1023,70 @@ body.is-dragging { cursor: var(--cur-hold); user-select: none; }
 /* ── Volume rows ─────────────────────────────────────────── */
 
 /* Not a button, so it must not invite a click like one. */
+/* ── Shelf filler ────────────────────────────────────────── */
+
+/* Eight choices per cubby don't fit the 380px default, and three separate
+   scroll strips is a miserable way to browse them. Widen the dialog so they
+   all sit on one line; the strips below still scroll if the window is too
+   narrow for that. */
+.modal:has(.sf-grid) { max-width: 600px; }
+
+.sf-grid {
+  display: flex; flex-direction: column; gap: 9px;
+  margin-top: 6px;
+  text-align: left;
+}
+.sf-row { display: flex; align-items: center; gap: 10px; }
+.sf-label {
+  flex: 0 0 58px;
+  font-size: 12px; font-weight: 700;
+  color: var(--ink-soft);
+}
+/* The sets outgrow the dialog once a few are unlocked, so the strip scrolls
+   on its own rather than stretching the modal. */
+.sf-opts {
+  flex: 1; min-width: 0;
+  display: flex; gap: 6px;
+  overflow-x: auto;
+  padding: 3px 2px 6px;
+}
+.sf-opts::-webkit-scrollbar { height: 8px; }
+.sf-opts::-webkit-scrollbar-track { background: var(--pink-pale); border-radius: 99px; }
+.sf-opts::-webkit-scrollbar-thumb { background: var(--pink); border-radius: 99px; }
+
+.sf-opt {
+  position: relative;
+  flex: 0 0 52px; height: 48px;
+  padding: 2px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: transform .12s ease, background .14s ease;
+}
+.sf-opt svg { width: 100%; height: 100%; display: block; }
+.sf-opt:hover { background: var(--pink-pale); transform: translateY(-2px); }
+.sf-opt.is-on {
+  background: var(--pink-pale);
+  border-color: var(--pink-deep);
+  box-shadow: 0 0 0 2px var(--pink);
+}
+.sf-empty {
+  display: grid; place-items: center;
+  font: 700 20px var(--font);
+  color: var(--ink-soft);
+}
+.sf-opt.is-locked svg { opacity: .35; }
+.sf-price {
+  position: absolute; left: 50%; bottom: 1px;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--gold);
+  border: 1.5px solid var(--ink);
+  font: 700 10px var(--font);
+}
+
 /* ── Cursor choice ───────────────────────────────────────── */
 
 .settings-row-choice { cursor: default; }

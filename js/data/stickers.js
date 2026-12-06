@@ -156,12 +156,34 @@
     return I.poly(pts, fill);
   }
 
-  /** A row of books standing on a shelf, walking down the left-hand face. */
-  function books(x, y, specs, w) {
+  /**
+   * A row of spines standing on a shelf, walking down the left-hand face.
+   *
+   * Outlined, unlike the flat detail faceL() draws: the spines are the
+   * subject here, not shading on a surface. The ordinary 3px weight is right
+   * even though a set is drawn at about a third size inside a shelf — it
+   * lands near one unit there, a hairline that ties the books to everything
+   * around them. Scaling it up to match the shelf's own outline would leave
+   * a four-unit spine almost entirely outline.
+   */
+  function books(x, y, specs, w, depth) {
     w = w || 4.6;
+    var d = depth == null ? 11 : depth;      // how far a book goes back
     return specs.map(function (b, i) {
       var step = i * (w + 0.8);
-      return faceL([x + step, y + step * R], w, b[1], T(b[0])[1]);
+      var px = x + step, py = y + step * R;
+      var t = T(b[0]);
+      // The quoted height is the whole book; the top face accounts for the
+      // part of it the viewer sees as depth.
+      var h = b[1] - d * R;
+      var spineTopL = [px, py - h], spineTopR = [px + w, py + w * R - h];
+      var backL = [px + d, py - h - d * R], backR = [px + w + d, py + w * R - h - d * R];
+
+      // Far faces first, so each book in the row paints over the one behind.
+      return I.poly([[px + w, py + w * R], [px + w + d, py + w * R - d * R],
+        backR, spineTopR], t[2]) +                                   // right side
+        I.poly([spineTopL, spineTopR, backR, backL], t[0]) +          // top
+        I.poly([[px, py], [px + w, py + w * R], spineTopR, spineTopL], t[1]);  // spine
     }).join('');
   }
 
@@ -283,8 +305,10 @@
       // Three evenly spaced boards, left bare — drop a book set on one to
       // fill it. `shelves` are the mid-points of each shelf's standing line
       // and `shelfSpan` how much of it a set covers; see "Shelves" below.
-      shelves: [[43, 84.7], [43, 69.8], [43, 54.9]],
-      shelfSpan: 26,
+      // Biased left of centre: a book's top and side recede up-right, so the
+      // span plus that recession has to fit inside the 28-wide opening.
+      shelves: [[41.5, 84.6], [41.5, 69.7], [41.5, 54.8]],
+      shelfSpan: 23,
       art:
         box(50, 86, 17, 7, 50, C.brown) +
         faceL([29, 80.9], 28, 42, T(C.brown)[2]) +
@@ -297,8 +321,8 @@
       // inset panel: each shows its own floor receding into the carcass,
       // which is what gives the piece its depth. Greige rather than brown,
       // so the two shelves read apart in the tray.
-      shelves: [[45, 85.0], [45, 71.3], [45, 57.5], [45, 43.8], [45, 30.0]],
-      shelfSpan: 13,
+      shelves: [[43.8, 84.6], [43.8, 70.9], [43.8, 57.2], [43.8, 43.5], [43.8, 29.8]],
+      shelfSpan: 12,
       art: (function () {
         var G = C.greige;
         var light = T(G)[0];
@@ -559,28 +583,6 @@
         slab(50, 85, 13, 9.5, T(C.gray)[0]) +
         ink('M44 85 l8 2.4 M48 82 l8 2.4 M40 88 l8 2.4', 1.8)
     },
-    /* ── Book sets ─────────────────────────────────────────────
-       Drawn as an isometric row so they sit straight on a shelf. All three
-       share the same `anchor` and `span`, so any set drops into any slot. */
-    {
-      id: 'books-row', name: 'Book Row', price: 35, cat: 'decor', size: 0.09,
-      shelvable: 1, anchor: [49.1, 76], span: 68.2,
-      art: books(15, 66, [[C.red, 30], [C.blue, 26], [C.yellow, 29], [C.mint, 24], [C.lav, 28]], 13)
-    },
-    {
-      id: 'books-pastel', name: 'Pastel Books', price: 40, cat: 'decor', size: 0.09,
-      shelvable: 1, anchor: [49.1, 76], span: 68.2,
-      art: books(15, 66, [[C.pink, 27], [C.mint, 31], [C.lav, 25], [C.blue, 29], [C.peach, 26]], 13)
-    },
-    {
-      id: 'books-leaning', name: 'Leaning Books', price: 45, cat: 'decor', size: 0.09,
-      shelvable: 1, anchor: [49.1, 76], span: 68.2,
-      // no brown spines — they vanish against the shelf they sit on
-      art: books(15, 66, [[C.blue, 29], [C.green, 25], [C.red, 30], [C.mint, 24]], 13) +
-        // the last one tipped back against its neighbours, pivoting on its foot
-        '<g transform="rotate(-10 70 82.1)">' + books(70, 82.1, [[C.yellow, 25]], 13) + '</g>'
-    },
-
     /* ── Friends ───────────────────────────────────────────── */
     {
       id: 'friend-fox', name: 'Fox', price: 90, cat: 'friend', size: 0.13,
@@ -682,8 +684,69 @@
     }
   ];
 
+  /* Book sets are not tray stickers. They only ever appear inside a shelf,
+     chosen from the shelf's own picker, so they are kept out of STICKERS —
+     which is what the tray browses and counts — but are still in
+     STICKER_BY_ID, so placements, artwork and the shelving maths resolve
+     exactly as before. Removing them from the lookup entirely would make
+     migrate() delete every book already on a shelf. */
+  var BOOKSETS = [
+    /* Drawn as an isometric row so they sit straight on a shelf. They all
+       share an `anchor` and `span`, so any set drops into any slot. */
+    {
+      id: 'books-row', name: 'Book Row', price: 0, cat: 'decor', size: 0.09,
+      shelvable: 1, anchor: [49.1, 76], span: 68.2,
+      art: books(15, 66, [[C.red, 30], [C.blue, 26], [C.yellow, 29], [C.mint, 24], [C.lav, 28]], 13)
+    },
+    {
+      id: 'books-pastel', name: 'Pastel Books', price: 0, cat: 'decor', size: 0.09,
+      shelvable: 1, anchor: [49.1, 76], span: 68.2,
+      art: books(15, 66, [[C.pink, 27], [C.mint, 31], [C.lav, 25], [C.blue, 29], [C.peach, 26]], 13)
+    },
+    {
+      id: 'books-leaning', name: 'Leaning Books', price: 0, cat: 'decor', size: 0.09,
+      shelvable: 1, anchor: [49.1, 76], span: 68.2,
+      // no brown spines — they vanish against the shelf they sit on
+      art: books(15, 66, [[C.blue, 29], [C.green, 25], [C.red, 30], [C.mint, 24]], 13) +
+        // the last one tipped back against its neighbours, pivoting on its foot
+        '<g transform="rotate(-10 70 82.1)">' + books(70, 82.1, [[C.yellow, 25]], 13) + '</g>'
+    },
+
+    {
+      id: 'books-tall', name: 'Tall Tomes', price: 70, cat: 'decor', size: 0.09,
+      shelvable: 1, anchor: [49.1, 76], span: 68.2,
+      art: books(15, 66, [[C.dark, 31], [C.redD, 28], [C.brownD, 30], [C.lavD, 27]], 16)
+    },
+    {
+      id: 'books-rainbow', name: 'Rainbow Row', price: 110, cat: 'decor', size: 0.09,
+      shelvable: 1, anchor: [49.1, 76], span: 68.2,
+      art: books(15, 66, [[C.red, 28], [C.peach, 31], [C.yellow, 26],
+        [C.green, 29], [C.blue, 27], [C.lav, 30]], 10)
+    },
+    {
+      id: 'books-stack', name: 'Stacked Books', price: 85, cat: 'decor', size: 0.09,
+      // Lying flat rather than upright, so its own anchor is the centre of
+      // the bottom book instead of the midpoint of a row of spines.
+      shelvable: 1, anchor: [49, 76], span: 68,
+      art: box(49, 76, 24, 10, 6, C.red) +
+        box(49, 70, 21, 9, 6, C.blue) +
+        box(49, 64, 18, 8, 6, C.yellow)
+    },
+    {
+      id: 'books-trinket', name: 'Books & Trinket', price: 140, cat: 'decor', size: 0.09,
+      shelvable: 1, anchor: [49.1, 76], span: 68.2,
+      art: books(15, 66, [[C.mint, 29], [C.pink, 32], [C.blue, 26]], 14) +
+        // a little ornament sharing the shelf, standing on the same line
+        cyl(70, 82, 7, 5, C.cream) +
+        ball(70, 70, 9, C.lav)
+    },
+
+  ];
+
   SN.STICKERS = STICKERS;
-  SN.STICKER_BY_ID = STICKERS.reduce(function (m, s) { m[s.id] = s; return m; }, {});
+  SN.BOOKSETS = BOOKSETS;
+  SN.PLACEABLE = STICKERS.concat(BOOKSETS);
+  SN.STICKER_BY_ID = SN.PLACEABLE.reduce(function (m, s) { m[s.id] = s; return m; }, {});
 
   SN.CATEGORIES = [
     { id: 'all', name: 'All' },
